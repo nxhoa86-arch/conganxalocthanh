@@ -71,10 +71,10 @@ if ($tmpName === '' || !is_uploaded_file($tmpName)) {
     json_err(400, 'Tệp tải lên không hợp lệ.');
 }
 
-$maxBytes = 5 * 1024 * 1024;
+$maxBytes = 10 * 1024 * 1024;
 $fileSize = (int)($file['size'] ?? 0);
 if ($fileSize <= 0 || $fileSize > $maxBytes) {
-    json_err(400, 'Dung lượng ảnh phải lớn hơn 0 và không vượt quá 5 MB.');
+    json_err(400, 'Dung lượng ảnh phải lớn hơn 0 và không vượt quá 10 MB.');
 }
 
 // Xác thực nội dung thực tế, không tin MIME/đuôi tệp do trình duyệt gửi lên.
