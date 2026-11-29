@@ -171,29 +171,44 @@ tinymce.init({
   automatic_uploads: true,
   relative_urls: false,
   remove_script_host: true,
-  images_upload_handler: (blobInfo) => new Promise((resolve, reject) => {
+  // URL endpoint được xác định theo URL trang hiện tại, không phụ thuộc query ?edit=...
+  images_upload_handler: (blobInfo, progress) => new Promise((resolve, reject) => {
     const formData = new FormData();
     formData.append('file', blobInfo.blob(), blobInfo.filename());
+    formData.append('_csrf', <?= json_encode(csrf_token()) ?>);
 
-    fetch('upload_anh_baiviet.php', {
+    const uploadUrl = new URL('upload_anh_baiviet.php', window.location.href);
+
+    fetch(uploadUrl.toString(), {
       method: 'POST',
       body: formData,
-      credentials: 'same-origin'
+      credentials: 'same-origin',
+      headers: { 'X-Requested-With': 'XMLHttpRequest' }
     })
       .then(async (res) => {
+        const responseText = await res.text();
+        let data;
+
+        try {
+          data = responseText ? JSON.parse(responseText) : null;
+        } catch (e) {
+          throw new Error('Máy chủ trả về dữ liệu không hợp lệ (HTTP ' +
+            res.status + '). Kiểm tra log PHP trên Render.');
+        }
+
         if (!res.ok) {
-          throw new Error('HTTP ' + res.status + ' - Không tìm thấy upload_anh_baiviet.php');
+          throw new Error(data?.error?.message ||
+            ('Tải ảnh thất bại (HTTP ' + res.status + ').'));
         }
-        return res.json();
-      })
-      .then((data) => {
-        if (data && data.location) {
-          resolve(data.location);
-        } else {
-          reject(data?.error?.message || 'Tải ảnh thất bại');
+
+        if (!data || !data.location) {
+          throw new Error(data?.error?.message ||
+            'Máy chủ không trả về đường dẫn ảnh.');
         }
+
+        resolve(data.location);
       })
-      .catch((err) => reject(err.message));
+      .catch((err) => reject(err.message || 'Không thể kết nối máy chủ tải ảnh.'));
   })
 });
 </script>
