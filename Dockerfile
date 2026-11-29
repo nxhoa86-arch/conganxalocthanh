@@ -1,6 +1,8 @@
 
 FROM php:8.2-apache
 
+COPY php.ini /usr/local/etc/php/conf.d/99-upload.ini
+
 RUN docker-php-ext-install mysqli pdo pdo_mysql
 
 RUN a2enmod rewrite
