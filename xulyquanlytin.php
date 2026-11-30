@@ -1,11 +1,39 @@
 <?php
+// Bao ve header redirect va ghi nhan loi PHP tren Render.
+if (ob_get_level() === 0) {
+    ob_start();
+}
+ini_set('display_errors', '0');
+ini_set('log_errors', '1');
+error_reporting(E_ALL);
+
+register_shutdown_function(static function (): void {
+    $error = error_get_last();
+    if ($error && in_array($error['type'], [E_ERROR, E_PARSE, E_CORE_ERROR, E_COMPILE_ERROR], true)) {
+        error_log('FATAL xulyquanlytin.php: ' . ($error['message'] ?? 'Unknown error')
+            . ' in ' . ($error['file'] ?? 'unknown')
+            . ':' . ($error['line'] ?? 0));
+    }
+});
+
+
 require_once __DIR__ . '/common.php';
+
+// Chuyen warning trong qua trinh xu ly thanh exception de khong tao trang trang.
+set_error_handler(static function ($severity, $message, $file, $line) {
+    if (!(error_reporting() & $severity)) {
+        return false;
+    }
+    if (in_array($severity, [E_WARNING, E_USER_WARNING, E_RECOVERABLE_ERROR], true)) {
+        throw new ErrorException($message, 0, $severity, $file, $line);
+    }
+    return false;
+});
 require_admin();
 
-require_staff();
-
 if (($_SERVER['REQUEST_METHOD'] ?? '') !== 'POST') {
-    redirect_to('quanlytintuc.php');
+    header('Location: quanlytintuc.php', true, 303);
+    exit;
 }
 
 verify_csrf();
@@ -255,6 +283,11 @@ try {
     }
 
 } catch (Throwable $e) {
+    error_log(
+        'xulyquanlytin.php: ' . get_class($e) . ': ' .
+        $e->getMessage() . ' in ' . $e->getFile() . ':' . $e->getLine()
+    );
+
     // Neu upload thanh cong nhung luu CSDL that bai thi xoa file vua upload
     if ($uploadedRelativePath !== null) {
         $newFile = __DIR__ . '/' . $uploadedRelativePath;
@@ -264,10 +297,11 @@ try {
     }
 
     $message = ($e instanceof PDOException)
-        ? 'Không thể lưu dữ liệu. Hãy kiểm tra cấu trúc bảng tintuc và các khóa liên kết.'
+        ? 'Không thể lưu bài viết vào cơ sở dữ liệu. Quản trị viên hãy kiểm tra Render Logs để biết lỗi SQL cụ thể.'
         : $e->getMessage();
 
     flash($message, 'error');
 }
 
-redirect_to('quanlytintuc.php');
+header('Location: quanlytintuc.php', true, 303);
+exit;
